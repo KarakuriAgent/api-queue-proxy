@@ -1,0 +1,14 @@
+services:
+  llm-queue:
+    build:
+      context: .
+    image: llm-queue:latest
+    ports:
+      - "${HOST_BIND:-127.0.0.1}:${HOST_PORT:-3000}:3000"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "3000"
+      UPSTREAM_BASE_URL: "${UPSTREAM_BASE_URL:?Set UPSTREAM_BASE_URL in .env or your shell}"
+      MAX_CONCURRENCY: "${MAX_CONCURRENCY:-1}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

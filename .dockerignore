@@ -1,0 +1,8 @@
+.agents
+.codex
+.git
+.env
+node_modules
+npm-debug.log
+coverage
+.DS_Store
