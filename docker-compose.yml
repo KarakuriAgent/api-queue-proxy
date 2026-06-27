@@ -1,8 +1,10 @@
+name: api-queue-proxy
+
 services:
-  llm-queue:
+  api-queue-proxy:
     build:
       context: .
-    image: llm-queue:latest
+    image: api-queue-proxy:latest
     ports:
       - "${HOST_BIND:-127.0.0.1}:${HOST_PORT:-3000}:3000"
     environment:

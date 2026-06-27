@@ -84,7 +84,7 @@ export class RequestQueue {
 
 export function buildUpstreamUrl(upstreamBaseUrl, incomingUrl = '/') {
   const base = new URL(upstreamBaseUrl);
-  const incoming = new URL(incomingUrl, 'http://llm-queue.local');
+  const incoming = new URL(incomingUrl, 'http://api-queue-proxy.local');
   const basePath = base.pathname === '/' ? '' : base.pathname.replace(/\/+$/, '');
   const incomingPath = incoming.pathname.startsWith('/')
     ? incoming.pathname
@@ -247,7 +247,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 
   server.listen(port, host, () => {
     console.log(
-      `llm-queue listening on http://${host}:${port} with MAX_CONCURRENCY=${
+      `api-queue-proxy listening on http://${host}:${port} with MAX_CONCURRENCY=${
         process.env.MAX_CONCURRENCY ?? '1'
       }`,
     );

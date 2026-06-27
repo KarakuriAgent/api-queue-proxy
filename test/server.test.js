@@ -55,19 +55,19 @@ test('proxy queues every path behind the same max concurrency', async () => {
 
   try {
     const responses = await Promise.all([
-      fetch(`${proxyUrl}/v1/chat/completions`, { method: 'POST', body: '{}' }),
-      fetch(`${proxyUrl}/v1/responses`, { method: 'POST', body: '{}' }),
-      fetch(`${proxyUrl}/v1/models`),
+      fetch(`${proxyUrl}/api/jobs`, { method: 'POST', body: '{}' }),
+      fetch(`${proxyUrl}/api/reports`, { method: 'POST', body: '{}' }),
+      fetch(`${proxyUrl}/api/status`),
       fetch(`${proxyUrl}/custom/path?x=1`),
     ]);
     const bodies = await Promise.all(responses.map((response) => response.text()));
 
     assert.equal(maxActive, 2);
     assert.deepEqual(bodies.sort(), [
+      'GET /api/status',
       'GET /custom/path?x=1',
-      'GET /v1/models',
-      'POST /v1/chat/completions',
-      'POST /v1/responses',
+      'POST /api/jobs',
+      'POST /api/reports',
     ]);
   } finally {
     await close(proxy);
@@ -77,7 +77,7 @@ test('proxy queues every path behind the same max concurrency', async () => {
 
 test('streaming responses keep their queue slot until the stream ends', async () => {
   const upstream = http.createServer(async (req, res) => {
-    if (req.url === '/v1/responses') {
+    if (req.url === '/api/events') {
       res.writeHead(200, { 'content-type': 'text/event-stream' });
       res.write('data: first\n\n');
       await delay(100);
@@ -97,7 +97,7 @@ test('streaming responses keep their queue slot until the stream ends', async ()
   const proxyUrl = await listen(proxy);
 
   try {
-    const streamResponse = await fetch(`${proxyUrl}/v1/responses`, {
+    const streamResponse = await fetch(`${proxyUrl}/api/events`, {
       method: 'POST',
       body: '{}',
     });
@@ -107,7 +107,7 @@ test('streaming responses keep their queue slot until the stream ends', async ()
     assert.equal(new TextDecoder().decode(firstChunk.value), 'data: first\n\n');
 
     let queuedRequestFinished = false;
-    const queuedRequest = fetch(`${proxyUrl}/v1/models`)
+    const queuedRequest = fetch(`${proxyUrl}/api/status`)
       .then((response) => response.text())
       .then((body) => {
         queuedRequestFinished = true;

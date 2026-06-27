@@ -1,5 +1,5 @@
 {
-  "name": "llm-queue",
+  "name": "api-queue-proxy",
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
