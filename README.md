@@ -21,10 +21,19 @@ HTTP APIの前段に置く、単一FIFOキュー付きの素通しプロキシ�
 
 ```bash
 cp .env.example .env
-docker compose up --build
+docker compose up -d --build
 ```
 
 `.env` で転送先と並列数を指定します。
+
+`docker-compose.yml` には `restart: unless-stopped` を設定しています。アプリのプロセスが落ちた場合や Docker デーモン再起動後に、手動停止していない限りコンテナを自動起動します。
+
+Docker デーモン自体の自動起動はホスト OS 側で有効化してください。Linux の systemd 環境では次のように設定できます。Docker Desktop を使う場合は、OS ログイン時に Docker Desktop を起動する設定を有効にしてください。
+
+```bash
+sudo systemctl enable --now docker
+sudo systemctl enable --now containerd
+```
 
 ```env
 UPSTREAM_BASE_URL=https://api.example.com

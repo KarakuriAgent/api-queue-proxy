@@ -5,6 +5,7 @@ services:
     build:
       context: .
     image: api-queue-proxy:latest
+    restart: unless-stopped
     ports:
       - "${HOST_BIND:-127.0.0.1}:${HOST_PORT:-3000}:3000"
     environment:
