@@ -99,15 +99,43 @@ export function buildUpstreamUrl(upstreamBaseUrl, incomingUrl = '/') {
 
 export function createProxyServer(options = {}) {
   const upstreamBaseUrl = options.upstreamBaseUrl ?? readRequiredEnv('UPSTREAM_BASE_URL');
+  const proxyApiKey = options.proxyApiKey ?? readRequiredEnv('PROXY_API_KEY');
+  const upstreamApiKey = options.upstreamApiKey ?? readRequiredEnv('UPSTREAM_API_KEY');
   const maxConcurrency = options.maxConcurrency ?? readPositiveIntegerEnv('MAX_CONCURRENCY', 1);
   const queue = options.queue ?? new RequestQueue(maxConcurrency);
 
   return http.createServer((req, res) => {
-    void handleRequest(req, res, { queue, upstreamBaseUrl });
+    void handleRequest(req, res, { queue, upstreamBaseUrl, proxyApiKey, upstreamApiKey });
   });
 }
 
-async function handleRequest(req, res, { queue, upstreamBaseUrl }) {
+export function resolveAuthScheme(headers, proxyApiKey) {
+  const authorization = headers.authorization;
+
+  if (typeof authorization === 'string') {
+    const match = /^Bearer\s+(.+)$/i.exec(authorization.trim());
+
+    if (match && match[1] === proxyApiKey) {
+      return 'bearer';
+    }
+  }
+
+  if (headers['x-api-key'] === proxyApiKey) {
+    return 'x-api-key';
+  }
+
+  return undefined;
+}
+
+async function handleRequest(req, res, { queue, upstreamBaseUrl, proxyApiKey, upstreamApiKey }) {
+  const authScheme = resolveAuthScheme(req.headers, proxyApiKey);
+
+  if (!authScheme) {
+    res.writeHead(401, { 'content-type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ error: { message: 'invalid api key', type: 'authentication_error' } }));
+    return;
+  }
+
   const abortController = new AbortController();
 
   req.on('aborted', () => abortController.abort());
@@ -129,17 +157,17 @@ async function handleRequest(req, res, { queue, upstreamBaseUrl }) {
   }
 
   try {
-    await proxyRequest(req, res, upstreamBaseUrl, abortController.signal);
+    await proxyRequest(req, res, { upstreamBaseUrl, upstreamApiKey, authScheme }, abortController.signal);
   } finally {
     release();
   }
 }
 
-function proxyRequest(req, res, upstreamBaseUrl, signal) {
+function proxyRequest(req, res, { upstreamBaseUrl, upstreamApiKey, authScheme }, signal) {
   return new Promise((resolve) => {
     const upstreamUrl = buildUpstreamUrl(upstreamBaseUrl, req.url);
     const transport = upstreamUrl.protocol === 'https:' ? https : http;
-    const headers = filterHeaders(req.headers);
+    const headers = replaceAuthHeaders(filterHeaders(req.headers), authScheme, upstreamApiKey);
     let settled = false;
 
     const finish = () => {
@@ -196,6 +224,21 @@ function proxyRequest(req, res, upstreamBaseUrl, signal) {
       upstreamReq.end();
     }
   });
+}
+
+export function replaceAuthHeaders(headers, authScheme, upstreamApiKey) {
+  const replaced = { ...headers };
+
+  delete replaced.authorization;
+  delete replaced['x-api-key'];
+
+  if (authScheme === 'x-api-key') {
+    replaced['x-api-key'] = upstreamApiKey;
+  } else {
+    replaced.authorization = `Bearer ${upstreamApiKey}`;
+  }
+
+  return replaced;
 }
 
 function hasRequestBody(method = 'GET') {

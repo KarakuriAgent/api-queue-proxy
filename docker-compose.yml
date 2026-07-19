@@ -13,9 +13,9 @@ services:
     environment:
       HOST: "0.0.0.0"
       PORT: "3000"
-      UPSTREAM_TARGETS: "${UPSTREAM_TARGETS:?Set UPSTREAM_TARGETS in .env or your shell}"
-      UPSTREAM_FALLBACK_COOLDOWN_MS: "${UPSTREAM_FALLBACK_COOLDOWN_MS:-60000}"
-      UPSTREAM_SELECTION_MODE: "${UPSTREAM_SELECTION_MODE:-ordered}"
+      UPSTREAM_BASE_URL: "${UPSTREAM_BASE_URL:?Set UPSTREAM_BASE_URL in .env or your shell}"
+      PROXY_API_KEY: "${PROXY_API_KEY:?Set PROXY_API_KEY in .env or your shell}"
+      UPSTREAM_API_KEY: "${UPSTREAM_API_KEY:?Set UPSTREAM_API_KEY in .env or your shell}"
       MAX_CONCURRENCY: "${MAX_CONCURRENCY:-1}"
     extra_hosts:
       - "host.docker.internal:host-gateway"
