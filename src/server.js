@@ -99,22 +99,15 @@ export function buildUpstreamUrl(upstreamBaseUrl, incomingUrl = '/') {
 
 export function createProxyServer(options = {}) {
   const upstreamBaseUrl = options.upstreamBaseUrl ?? readRequiredEnv('UPSTREAM_BASE_URL');
-  const embeddingUpstreamBaseUrl =
-    options.embeddingUpstreamBaseUrl ?? readOptionalEnv('EMBEDDING_UPSTREAM_BASE_URL');
   const maxConcurrency = options.maxConcurrency ?? readPositiveIntegerEnv('MAX_CONCURRENCY', 1);
   const queue = options.queue ?? new RequestQueue(maxConcurrency);
 
   return http.createServer((req, res) => {
-    void handleRequest(req, res, { queue, upstreamBaseUrl, embeddingUpstreamBaseUrl });
+    void handleRequest(req, res, { queue, upstreamBaseUrl });
   });
 }
 
-export function isEmbeddingRequest(incomingUrl = '/') {
-  const { pathname } = new URL(incomingUrl, 'http://api-queue-proxy.local');
-  return pathname.replace(/\/+$/, '').endsWith('/embeddings');
-}
-
-async function handleRequest(req, res, { queue, upstreamBaseUrl, embeddingUpstreamBaseUrl }) {
+async function handleRequest(req, res, { queue, upstreamBaseUrl }) {
   const abortController = new AbortController();
 
   req.on('aborted', () => abortController.abort());
@@ -135,13 +128,8 @@ async function handleRequest(req, res, { queue, upstreamBaseUrl, embeddingUpstre
     return;
   }
 
-  const targetBaseUrl =
-    embeddingUpstreamBaseUrl && isEmbeddingRequest(req.url)
-      ? embeddingUpstreamBaseUrl
-      : upstreamBaseUrl;
-
   try {
-    await proxyRequest(req, res, targetBaseUrl, abortController.signal);
+    await proxyRequest(req, res, upstreamBaseUrl, abortController.signal);
   } finally {
     release();
   }
@@ -234,12 +222,6 @@ function readRequiredEnv(name) {
   }
 
   return value;
-}
-
-function readOptionalEnv(name) {
-  const value = process.env[name];
-
-  return value || undefined;
 }
 
 function readPositiveIntegerEnv(name, fallback) {
