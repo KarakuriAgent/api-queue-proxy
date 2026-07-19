@@ -134,6 +134,77 @@ test('streaming responses keep their queue slot until the stream ends', async ()
   }
 });
 
+test('embedding requests go to the embedding upstream and share the same queue', async () => {
+  let active = 0;
+  let maxActive = 0;
+
+  const makeUpstream = (name) =>
+    http.createServer(async (req, res) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await delay(30);
+      res.writeHead(200, { 'content-type': 'text/plain' });
+      res.end(`${name} ${req.method} ${req.url}`);
+      active -= 1;
+    });
+
+  const textUpstream = makeUpstream('text');
+  const embeddingUpstream = makeUpstream('embedding');
+  const textUrl = await listen(textUpstream);
+  const embeddingUrl = await listen(embeddingUpstream);
+
+  const proxy = createProxyServer({
+    upstreamBaseUrl: textUrl,
+    embeddingUpstreamBaseUrl: embeddingUrl,
+    maxConcurrency: 1,
+  });
+  const proxyUrl = await listen(proxy);
+
+  try {
+    const responses = await Promise.all([
+      fetch(`${proxyUrl}/v1/chat/completions`, { method: 'POST', body: '{}' }),
+      fetch(`${proxyUrl}/v1/embeddings`, { method: 'POST', body: '{}' }),
+      fetch(`${proxyUrl}/v1/embeddings?x=1`, { method: 'POST', body: '{}' }),
+    ]);
+    const bodies = await Promise.all(responses.map((response) => response.text()));
+
+    assert.equal(maxActive, 1);
+    assert.deepEqual(bodies.sort(), [
+      'embedding POST /v1/embeddings',
+      'embedding POST /v1/embeddings?x=1',
+      'text POST /v1/chat/completions',
+    ]);
+  } finally {
+    await close(proxy);
+    await close(textUpstream);
+    await close(embeddingUpstream);
+  }
+});
+
+test('embedding requests use the regular upstream when no embedding upstream is set', async () => {
+  const upstream = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/plain' });
+    res.end(`${req.method} ${req.url}`);
+  });
+  const upstreamUrl = await listen(upstream);
+
+  const proxy = createProxyServer({
+    upstreamBaseUrl: upstreamUrl,
+    maxConcurrency: 1,
+  });
+  const proxyUrl = await listen(proxy);
+
+  try {
+    const response = await fetch(`${proxyUrl}/v1/embeddings`, { method: 'POST', body: '{}' });
+
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), 'POST /v1/embeddings');
+  } finally {
+    await close(proxy);
+    await close(upstream);
+  }
+});
+
 async function listen(server) {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');

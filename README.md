@@ -4,11 +4,14 @@ HTTP APIの前段に置く、単一FIFOキュー付きの素通しプロキシ�
 
 このプロキシに来たすべてのHTTPリクエストを同じキューで扱い、上流サーバーへ同時に転送する数だけを `MAX_CONCURRENCY` で制限します。パス、メソッド、JSON、SSEストリーム、ステータスコード、レスポンス本文は解釈せずに転送します。
 
+embeddingリクエスト(パスが `/embeddings` で終わるもの)も同じキューに積まれます。embeddingだけ別の上流へ送りたい場合は `EMBEDDING_UPSTREAM_BASE_URL` を指定します。指定してもキューは分かれず、textとembeddingを合わせた同時転送数が `MAX_CONCURRENCY` に収まります。未指定なら、embeddingリクエストも `UPSTREAM_BASE_URL` へ転送します。
+
 ## 設定
 
 | 環境変数 | 必須 | デフォルト | 説明 |
 | --- | --- | --- | --- |
 | `UPSTREAM_BASE_URL` | はい | なし | 転送先の上流HTTP APIサーバー |
+| `EMBEDDING_UPSTREAM_BASE_URL` | いいえ | なし | embeddingリクエストの転送先。未指定なら `UPSTREAM_BASE_URL` を使用 |
 | `MAX_CONCURRENCY` | いいえ | `1` | 上流へ同時転送する最大数 |
 | `PORT` | いいえ | `3000` | プロキシの待受ポート |
 | `HOST` | いいえ | `0.0.0.0` | プロキシの待受ホスト |
@@ -37,6 +40,7 @@ sudo systemctl enable --now containerd
 
 ```env
 UPSTREAM_BASE_URL=https://api.example.com
+EMBEDDING_UPSTREAM_BASE_URL=https://embedding-api.example.com
 MAX_CONCURRENCY=2
 HOST_BIND=127.0.0.1
 HOST_PORT=3000
