@@ -2,6 +2,7 @@ name: api-queue-proxy
 
 services:
   api-queue-proxy:
+    container_name: "${CONTAINER_NAME:-api-queue-proxy}"
     build:
       context: .
     image: api-queue-proxy:latest
