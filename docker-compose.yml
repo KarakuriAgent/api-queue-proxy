@@ -1,11 +1,11 @@
-name: api-queue-proxy
+name: "${COMPOSE_PROJECT_NAME:-api-queue-proxy}"
 
 services:
   api-queue-proxy:
-    container_name: "${CONTAINER_NAME:-api-queue-proxy}"
+    container_name: "${COMPOSE_PROJECT_NAME:-api-queue-proxy}"
     build:
       context: .
-    image: api-queue-proxy:latest
+    image: "${COMPOSE_PROJECT_NAME:-api-queue-proxy}:latest"
     restart: always
     env_file:
       - .env
